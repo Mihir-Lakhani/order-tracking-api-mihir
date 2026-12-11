@@ -1,0 +1,20 @@
+.venv/
+.env
+__pycache__/
+*.py[cod]
+
+# Local IDE settings
+.idea/
+*.iml
+
+# Build output
+build/
+dist/
+*.egg-info/
+
+# Tool caches
+.ruff_cache/
+.mypy_cache/
+.pytest_cache/
+.coverage
+htmlcov/
