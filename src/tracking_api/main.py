@@ -1,1 +1,8 @@
-# M01: create the FastAPI application and /health route here.
+from fastapi import FastAPI
+
+app = FastAPI()
+
+
+@app.get("/health")
+def show_health() -> dict[str, str]:
+    return {"status": "ok", "version": "0.1.0"}
