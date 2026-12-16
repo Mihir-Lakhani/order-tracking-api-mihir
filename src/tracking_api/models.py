@@ -1,0 +1,52 @@
+from decimal import Decimal
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, Field, model_validator
+
+
+class Address(BaseModel):
+
+    line1: Annotated[str, Field(min_length=3, max_length=120)]
+    city: Annotated[str, Field(min_length=2)]
+    pincode: Annotated[str, Field(pattern=r"^[1-9][0-9]{5}$")]
+
+
+# try:
+#     test = Address(line1="Mohan Colony", city="Banswara", pincode="327001")
+# except ValidationError as error:
+#     print(error)
+
+
+class OrderItem(BaseModel):
+    sku: str
+    qty: Annotated[int, Field(gt=0, le=20)]
+    unit_price: Annotated[Decimal, Field(gt=0, decimal_places=2)]
+
+
+class OrderCreate(BaseModel):
+    customer_name: Annotated[str, Field(min_length=2, max_length=60)]
+    phone: Annotated[str, Field(pattern=r"^[6-9][0-9]{9}$")]
+
+    address: Address
+    items: Annotated[list[OrderItem], Field(min_length=1)]
+
+    payment_mode: Literal["PREPAID", "COD"]
+    cod_amount: Decimal | None = None
+
+    @model_validator(mode="after")
+    def check_payment(self) -> "OrderCreate":
+        if self.payment_mode == "COD":
+            if self.cod_amount is None:
+                raise ValueError("cod_amount is required for COD")
+
+            total = Decimal(0)
+            for item in self.items:
+                total += item.qty * item.unit_price
+
+            if self.cod_amount != total:
+                raise ValueError("cod_amount must equal the order total")
+
+        elif "cod_amount" in self.model_fields_set:
+            raise ValueError("Do not send cod_amount for PREPAID")
+
+        return self

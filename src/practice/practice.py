@@ -2,9 +2,11 @@ from fastapi import FastAPI
 
 app = FastAPI()
 
+
 @app.get("/")
 def greet():
     return "Hello"
+
 
 products = [
     {
@@ -41,6 +43,7 @@ products = [
     },
 ]
 
+
 @app.get("/products")
 def get_all_products():
     return products
@@ -50,5 +53,5 @@ def get_all_products():
 def get_all_products(id: int):
     return next(
         (product for product in products if product["id"] == id),
-        f"Product Not Fouund with id {id}"
+        f"Product Not Fouund with id {id}",
     )
