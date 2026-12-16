@@ -50,3 +50,23 @@ class OrderCreate(BaseModel):
             raise ValueError("Do not send cod_amount for PREPAID")
 
         return self
+
+
+class OrderStored(BaseModel):
+
+    order_id: str
+    customer_name: str
+    address: Address
+    items: list[OrderItem]
+    total: Decimal
+    status: str = "CREATED"
+    phone: str
+    payment_mode: Literal["PREPAID", "COD"]
+    cod_amount: Decimal | None = None
+
+
+class OrderResponse(BaseModel):
+
+    order_id: str
+    status: str = "CREATED"
+    total: Decimal
