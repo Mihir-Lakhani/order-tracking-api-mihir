@@ -1,8 +1,10 @@
 from typing import Literal
 
-from fastapi import FastAPI, Response, HTTPException
+from fastapi import FastAPI, Response, HTTPException, dependencies
+from fastapi.params import Depends
 
 from tracking_api import repository
+from tracking_api.deps import require_api_key
 from tracking_api.models import OrderCreate, OrderResponse, OrderStored
 app = FastAPI()
 
@@ -14,7 +16,9 @@ def show_health() -> dict[str, str]:
 @app.post(
     "/v1/orders",
     status_code=201,
-    response_model=OrderResponse
+    response_model=OrderResponse,
+    dependencies = [Depends(require_api_key)],
+    responses={401: {"description": "Missing or invalid API key"}}
 )
 def post_order(
         order: OrderCreate,
