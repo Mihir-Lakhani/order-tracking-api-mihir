@@ -1,3 +1,4 @@
+from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
@@ -70,3 +71,21 @@ class OrderResponse(BaseModel):
     order_id: str
     status: str = "CREATED"
     total: Decimal
+
+
+class CourierTrackingResult(BaseModel):
+    courier: str
+    status: str
+    last_update: datetime
+
+
+class CourierTrackingFailure(BaseModel):
+    courier: str
+    reason: str
+
+
+class OrderTrackingResponse(BaseModel):
+    order_id: str
+    results: list[CourierTrackingResult]
+    errors: list[CourierTrackingFailure]
+    partial: bool
