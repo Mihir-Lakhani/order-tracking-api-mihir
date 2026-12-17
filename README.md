@@ -9,8 +9,9 @@ milestone at a time.
 
 ## Current stage
 
-Base setup on `develop`. The FastAPI application and `/health` route have not
-been implemented yet.
+M07 adds a local fake courier service and records the effect of blocking the
+event loop while tracking requests are in flight. The API and fake courier
+service run as separate local servers.
 
 ## Structure
 
@@ -61,3 +62,29 @@ python -m uvicorn tracking_api.main:app --reload
 ```
 
 Then open `/health`, `/docs` and `/openapi.json` at `http://127.0.0.1:8000`.
+
+## M07: Fake couriers and async comparison
+
+Start the fake courier service from the project root in one terminal:
+
+```powershell
+$env:FAKE_COURIER_FAILURE_RATE = "0.1"
+python -m uvicorn fake_couriers.app:app --port 8001
+```
+
+The fake service has `/health` and `/couriers/{courier}/orders/{order_id}/tracking`
+routes. The default courier delays are 0.6, 0.7 and 0.5 seconds. Set
+`FAKE_COURIER_DELAY_SECONDS` to use one delay for all couriers, and set
+`FAKE_COURIER_FAILURE_RATE` from 0 to 1 to simulate failures.
+
+In another terminal, start the order API:
+
+```powershell
+$env:API_KEYS = '["key-123"]'
+python -m uvicorn tracking_api.main:app --app-dir src --reload
+```
+
+With 20 tracking requests in flight, a `/health` request took about 14,935 ms
+when synchronous `requests` calls ran inside the async route, 23 ms when those
+calls ran with `asyncio.to_thread`, and 23 ms with the final `httpx.AsyncClient`
+implementation. These are single measurements from this machine; timings vary.
