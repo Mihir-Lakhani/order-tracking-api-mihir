@@ -9,27 +9,35 @@ milestone at a time.
 
 ## Current stage
 
-M07 adds a local fake courier service and records the effect of blocking the
-event loop while tracking requests are in flight. The API and fake courier
-service run as separate local servers.
+M10 adds request IDs, request timing headers, readiness, and a non-root Docker
+image. M09's test milestone was intentionally skipped.
 
 ## Structure
 
 ```text
 order-tracking-api-mihir/
     README.md
+    Dockerfile
     pyproject.toml
     requirements-dev.txt
     .env.example
     .gitignore
+    fake_couriers/
+        app.py
     src/
         tracking_api/
             __init__.py
+            config.py
+            couriers.py
+            deps.py
+            errors.py
             main.py
+            models.py
+            repository.py
+            request_context.py
 ```
 
 `.venv/` contains this project's local Python environment and is ignored by Git.
-More application files will be added when their milestones need them.
 
 ## Install
 
@@ -50,14 +58,12 @@ python -m black --check .
 python -m mypy src
 ```
 
-## First milestone
+## Run the service
 
-M01 will create the application in `src/tracking_api/main.py` and add
-`GET /health`, returning `{"status": "ok", "version": "0.1.0"}`.
-
-After the app is implemented, run it from the project root:
+With the virtual environment active, run from the project root:
 
 ```powershell
+$env:API_KEYS = '["key-123"]'
 python -m uvicorn tracking_api.main:app --reload
 ```
 
@@ -100,3 +106,19 @@ Orders may include an optional `awb` when they are created. The webhook uses
 that value to find the order and update its status in a background task. A
 valid repeated `event_id` is accepted with `duplicate: true`; a bad signature
 returns 401 and an unrecognized status returns 422.
+
+## M10: Request IDs and Docker
+
+Every response includes `X-Request-ID` and `X-Process-Time-ms`. The service
+uses an incoming `X-Request-ID` when present, otherwise it creates one. Error
+responses include that ID, and the request log line records it. `/health` is
+the liveness route and `/ready` is the readiness route.
+
+Build and run the service as a non-root user inside Docker:
+
+```powershell
+docker build -t order-tracking-api .
+docker run --rm -p 8000:8000 --env-file .env order-tracking-api
+```
+
+Then visit `http://127.0.0.1:8000/ready`.

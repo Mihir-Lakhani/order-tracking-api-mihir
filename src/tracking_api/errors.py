@@ -7,6 +7,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from tracking_api.request_context import request_id_context
+
 logger = logging.getLogger(__name__)
 
 
@@ -34,6 +36,7 @@ def _error_response(
 
     if details is not None:
         error["details"] = details
+    error["request_id"] = request_id_context.get()
 
     return JSONResponse(
         status_code=status_code,
@@ -122,7 +125,8 @@ async def unexpected_exception_handler(
     exc: Exception,
 ) -> JSONResponse:
     logger.error(
-        "Unhandled exception while processing request",
+        "request_id=%s Unhandled exception while processing request",
+        request_id_context.get(),
         exc_info=(type(exc), exc, exc.__traceback__),
     )
 
