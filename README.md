@@ -88,3 +88,15 @@ With 20 tracking requests in flight, a `/health` request took about 14,935 ms
 when synchronous `requests` calls ran inside the async route, 23 ms when those
 calls ran with `asyncio.to_thread`, and 23 ms with the final `httpx.AsyncClient`
 implementation. These are single measurements from this machine; timings vary.
+
+## M08: Signed courier webhooks
+
+Copy `.env.example` to `.env` and set local `API_KEYS` and `WEBHOOK_SECRET`
+values. The webhook route checks both the API key used by the `/v1` router and
+the courier signature. The signature is `sha256=` followed by the HMAC-SHA256
+hex digest of the exact raw JSON body.
+
+Orders may include an optional `awb` when they are created. The webhook uses
+that value to find the order and update its status in a background task. A
+valid repeated `event_id` is accepted with `duplicate: true`; a bad signature
+returns 401 and an unrecognized status returns 422.

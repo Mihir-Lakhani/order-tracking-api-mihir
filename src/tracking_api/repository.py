@@ -2,12 +2,13 @@ from decimal import Decimal
 from typing import Literal
 
 from tracking_api.errors import InvalidOrderState, OrderNotFound
-from tracking_api.models import OrderCreate, OrderResponse, OrderStored
+from tracking_api.models import OrderCreate, OrderResponse, OrderStored, WebhookEvent
 
 
 class OrderRepository:
     def __init__(self) -> None:
         self.orders: dict[str, OrderStored] = {}
+        self.processed_event_ids: set[str] = set()
         self._next_order_number = 100001
 
     def create_order(self, order_req: OrderCreate) -> OrderResponse:
@@ -20,6 +21,7 @@ class OrderRepository:
 
         new_order = OrderStored(
             order_id=order_id,
+            awb=order_req.awb,
             customer_name=order_req.customer_name,
             address=order_req.address,
             items=order_req.items,
@@ -35,6 +37,18 @@ class OrderRepository:
             status=new_order.status,
             total=new_order.total,
         )
+
+    def claim_webhook_event(self, event_id: str) -> bool:
+        if event_id in self.processed_event_ids:
+            return False
+        self.processed_event_ids.add(event_id)
+        return True
+
+    def update_status_by_awb(self, event: WebhookEvent) -> None:
+        for order in self.orders.values():
+            if order.awb == event.awb:
+                order.status = event.status
+                return
 
     def get_order(self, order_id: str) -> OrderStored:
         order = self.orders.get(order_id)
