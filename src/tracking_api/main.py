@@ -1,10 +1,22 @@
 import asyncio
+import hashlib
+import hmac
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Annotated, Literal
 
 import httpx
-from fastapi import APIRouter, Depends, FastAPI, Query, Response
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    FastAPI,
+    Header,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+)
 
 from tracking_api.config import Settings, get_settings
 from tracking_api.couriers import get_tracking_from_couriers
@@ -20,6 +32,7 @@ from tracking_api.models import (
     OrderResponse,
     OrderStored,
     OrderTrackingResponse,
+    WebhookEvent,
 )
 from tracking_api.repository import OrderRepository
 
@@ -126,6 +139,38 @@ def delete_order(
 ) -> Response:
     repository.delete_order(order_id)
     return Response(status_code=204)
+
+
+@api_router.post("/webhooks/courier", status_code=202)
+async def receive_courier_webhook(
+    event: WebhookEvent,
+    background_tasks: BackgroundTasks,
+    request: Request,
+    repository: Annotated[OrderRepository, Depends(get_repository)],
+    settings: Annotated[Settings, Depends(get_settings)],
+    x_signature: Annotated[str | None, Header(alias="X-Signature")] = None,
+) -> dict[str, bool]:
+    if settings.webhook_secret is None:
+        raise HTTPException(status_code=500, detail="Webhook secret is not configured")
+
+    signature = x_signature or ""
+    expected_signature = (
+        "sha256="
+        + hmac.new(
+            settings.webhook_secret.encode(),
+            await request.body(),
+            hashlib.sha256,
+        ).hexdigest()
+    )
+
+    if not hmac.compare_digest(signature, expected_signature):
+        raise HTTPException(status_code=401, detail="Invalid webhook signature")
+
+    if not repository.claim_webhook_event(event.event_id):
+        return {"accepted": True, "duplicate": True}
+
+    background_tasks.add_task(repository.update_status_by_awb, event)
+    return {"accepted": True}
 
 
 app.include_router(api_router)

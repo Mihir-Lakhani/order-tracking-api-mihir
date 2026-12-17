@@ -27,6 +27,7 @@ class OrderItem(BaseModel):
 class OrderCreate(BaseModel):
     customer_name: Annotated[str, Field(min_length=2, max_length=60)]
     phone: Annotated[str, Field(pattern=r"^[6-9][0-9]{9}$")]
+    awb: str | None = None
 
     address: Address
     items: Annotated[list[OrderItem], Field(min_length=1)]
@@ -56,6 +57,7 @@ class OrderCreate(BaseModel):
 class OrderStored(BaseModel):
 
     order_id: str
+    awb: str | None = None
     customer_name: str
     address: Address
     items: list[OrderItem]
@@ -89,3 +91,16 @@ class OrderTrackingResponse(BaseModel):
     results: list[CourierTrackingResult]
     errors: list[CourierTrackingFailure]
     partial: bool
+
+
+class WebhookEvent(BaseModel):
+    event_id: str
+    awb: str
+    status: Literal[
+        "PICKED_UP",
+        "IN_TRANSIT",
+        "OUT_FOR_DELIVERY",
+        "DELIVERED",
+        "FAILED",
+    ]
+    occurred_at: datetime
