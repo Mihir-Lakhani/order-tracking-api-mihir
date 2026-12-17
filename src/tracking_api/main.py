@@ -1,93 +1,79 @@
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import FastAPI, Response, HTTPException, dependencies
-from fastapi.params import Depends
+from fastapi import APIRouter, Depends, FastAPI, Query, Response
 
-from tracking_api import repository
-from tracking_api.deps import require_api_key
+from tracking_api.deps import get_repository, require_api_key
+from tracking_api.errors import register_exception_handlers
 from tracking_api.models import OrderCreate, OrderResponse, OrderStored
+from tracking_api.repository import OrderRepository
+
 app = FastAPI()
+register_exception_handlers(app)
+
+api_router = APIRouter(
+    prefix="/v1",
+    dependencies=[Depends(require_api_key)],
+    responses={401: {"description": "Missing or invalid API key"}},
+)
 
 
 @app.get("/health")
 def show_health() -> dict[str, str]:
     return {"status": "ok", "version": "0.1.0"}
 
-@app.post(
-    "/v1/orders",
+
+@api_router.post(
+    "/orders",
     status_code=201,
     response_model=OrderResponse,
-    dependencies = [Depends(require_api_key)],
-    responses={401: {"description": "Missing or invalid API key"}}
 )
 def post_order(
-        order: OrderCreate,
-        response: Response
+    order: OrderCreate,
+    response: Response,
+    repository: Annotated[OrderRepository, Depends(get_repository)],
 ) -> OrderResponse:
-
-    order_id = "ORD" + str(100001 + len(repository.orders))
-
-    response_obj = repository.save_order(order_id, order)
-
-    response.headers["Location"] = f"/v1/orders/{response_obj.order_id}"
-
-    return response_obj
+    created_order = repository.create_order(order)
+    response.headers["Location"] = f"/v1/orders/{created_order.order_id}"
+    return created_order
 
 
-
-@app.get(
-    "/v1/orders/{order_id}",
-    response_model=OrderStored
+@api_router.get(
+    "/orders/{order_id}",
+    response_model=OrderResponse,
 )
 def get_order(
-        order_id: str,
-        response: Response
+    order_id: str,
+    repository: Annotated[OrderRepository, Depends(get_repository)],
 ) -> OrderStored:
+    return repository.get_order(order_id)
 
-    order = repository.get_order(order_id)
 
-    if order:
-        response.status_code = 200
-
-    else:
-        raise HTTPException(status_code=404, detail="Order not found")
-
-    return order
-
-@app.get(
-    "/v1/orders",
-    response_model=list[OrderResponse]
+@api_router.get(
+    "/orders",
+    response_model=list[OrderResponse],
 )
-def get_all(
-        response: Response,
-        status: Literal["CREATED", "CANCELLED"] | None = None,
-        limit: int= 10,
-        offset: int= 0
+def get_all_orders(
+    response: Response,
+    repository: Annotated[OrderRepository, Depends(get_repository)],
+    status: Literal["CREATED", "CANCELLED"] | None = None,
+    limit: Annotated[int, Query(gt=0)] = 10,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[OrderStored]:
+    orders, total_count = repository.get_all(status, limit, offset)
+    response.headers["X-Total-Count"] = str(total_count)
+    return orders
 
-    if limit<=0 or offset < 0:
-        raise HTTPException(status_code=400, detail="limit cannot be less than or eq to 0 and offset cannot be less than 0 ")
-    list_of_orders_and_count = repository.get_all(status, limit, offset)
 
-    response.status_code = 200
-    response.headers["X-Total-Count"]= str(list_of_orders_and_count[1])
-
-    return list_of_orders_and_count[0]
-
-@app.delete(
-    "/v1/orders/{order_id}"
+@api_router.delete(
+    "/orders/{order_id}",
+    status_code=204,
 )
 def delete_order(
-        order_id: str,
+    order_id: str,
+    repository: Annotated[OrderRepository, Depends(get_repository)],
 ) -> Response:
+    repository.delete_order(order_id)
+    return Response(status_code=204)
 
-    deletion_status = repository.delete_order(order_id)
 
-    if deletion_status == "NOT_FOUND":
-        raise HTTPException(status_code=404, detail=f"Order {order_id} not found")
-
-    elif deletion_status == "COULD_NOT_DELETE":
-        raise HTTPException(status_code=409, detail=f"Too late to delete order {order_id}")
-
-    else:
-        return Response(status_code=204)
+app.include_router(api_router)
