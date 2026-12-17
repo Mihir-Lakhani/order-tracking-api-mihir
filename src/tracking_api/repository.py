@@ -1,85 +1,68 @@
 from decimal import Decimal
-from operator import truediv
 from typing import Literal
-from xml.dom import NOT_FOUND_ERR
 
-from tracking_api.models import OrderStored, OrderCreate, OrderResponse
-
-orders: dict[str, OrderStored] = {}
+from tracking_api.errors import InvalidOrderState, OrderNotFound
+from tracking_api.models import OrderCreate, OrderResponse, OrderStored
 
 
-def save_order(
-        order_id: str,
-        order_req: OrderCreate
-) -> OrderResponse:
+class OrderRepository:
+    def __init__(self) -> None:
+        self.orders: dict[str, OrderStored] = {}
+        self._next_order_number = 100001
 
-    total_amount = Decimal(0)
+    def create_order(self, order_req: OrderCreate) -> OrderResponse:
+        order_id = f"ORD{self._next_order_number}"
+        self._next_order_number += 1
 
-    for item in order_req.items:
-        total_amount += item.qty * item.unit_price
+        total_amount = Decimal(0)
+        for item in order_req.items:
+            total_amount += item.qty * item.unit_price
 
-    new_order = OrderStored(
-        order_id=order_id,
-        customer_name=order_req.customer_name,
-        address=order_req.address,
-        items=order_req.items,
-        total=total_amount,
-        phone=order_req.phone,
-        payment_mode=order_req.payment_mode,
-        cod_amount=order_req.cod_amount
-    )
+        new_order = OrderStored(
+            order_id=order_id,
+            customer_name=order_req.customer_name,
+            address=order_req.address,
+            items=order_req.items,
+            total=total_amount,
+            phone=order_req.phone,
+            payment_mode=order_req.payment_mode,
+            cod_amount=order_req.cod_amount,
+        )
+        self.orders[order_id] = new_order
 
-    orders[order_id] = new_order
+        return OrderResponse(
+            order_id=order_id,
+            status=new_order.status,
+            total=new_order.total,
+        )
 
-    return OrderResponse(
-        order_id=order_id,
-        status=new_order.status,
-        total=total_amount
-    )
+    def get_order(self, order_id: str) -> OrderStored:
+        order = self.orders.get(order_id)
+        if order is None:
+            raise OrderNotFound(order_id)
+        return order
 
-def orderStored_to_orderResponse(
-        order: OrderStored
-) -> OrderResponse:
+    def get_all(
+        self,
+        status: Literal["CREATED", "CANCELLED"] | None = None,
+        limit: int = 10,
+        offset: int = 0,
+    ) -> tuple[list[OrderStored], int]:
+        matching_orders = [
+            order
+            for order in self.orders.values()
+            if status is None or order.status == status
+        ]
+        total_count = len(matching_orders)
+        page = matching_orders[offset : offset + limit]
+        return page, total_count
 
-    return OrderResponse(
-        order_id=order.order_id,
-        status=order.status,
-        total=order.total
-    )
+    def delete_order(self, order_id: str) -> None:
+        order = self.orders.get(order_id)
+        if order is None:
+            raise OrderNotFound(order_id)
 
-def get_order(
-        order_id: str
-) -> OrderStored | None:
+        if order.status == "IN_TRANSIT":
+            raise InvalidOrderState(order_id, order.status)
 
-    if order_id in orders:
-        return orders[order_id]
-
-    return None
-
-def get_all(
-        status: Literal["CREATED", "CANCELLED"] | None= None,
-        limit: int= 10,
-        offset: int= 0
-) -> tuple[list[OrderStored], int]:
-
-
-    status_filtered = [order for order in orders.values() if status is None or order.status == status]
-
-    count = len(status_filtered)
-
-    status_filtered = status_filtered[offset: offset+limit]
-
-    return status_filtered, count
-
-def delete_order(
-        order_id: str
-) -> Literal["DELETED", "COUlD_NOT_DELETE", "NOT_FOUND"]:
-
-    if order_id not in orders:
-        return "NOT_FOUND"
-
-    if orders[order_id].status == "IN_TRANSIT":
-        return "COUlD_NOT_DELETE"
-    else:
-        del orders[order_id]
-        return "DELETED"
+        del self.orders[order_id]

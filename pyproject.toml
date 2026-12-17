@@ -9,7 +9,11 @@ description = "BridgeLabz unified order tracking API built with FastAPI"
 readme = "README.md"
 requires-python = ">=3.11"
 authors = [{ name = "Mihir Lakhani" }]
-dependencies = ["fastapi[standard]==0.167.0"]
+dependencies = [
+    "fastapi[standard]==0.167.0",
+    "pydantic-settings>=2.0",
+    "python-dotenv>=1.0",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]
