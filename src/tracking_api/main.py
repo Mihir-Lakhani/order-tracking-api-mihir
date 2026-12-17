@@ -31,7 +31,7 @@ from tracking_api.deps import (
     get_repository,
     require_api_key,
 )
-from tracking_api.errors import register_exception_handlers
+from tracking_api.errors import register_exception_handlers, request_id_context
 from tracking_api.models import (
     OrderCreate,
     OrderResponse,
@@ -40,7 +40,6 @@ from tracking_api.models import (
     WebhookEvent,
 )
 from tracking_api.repository import OrderRepository
-from tracking_api.request_context import request_id_context
 
 logger = logging.getLogger(__name__)
 

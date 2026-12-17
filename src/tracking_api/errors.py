@@ -1,5 +1,6 @@
 import logging
 from collections.abc import Mapping
+from contextvars import ContextVar
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -7,9 +8,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from tracking_api.request_context import request_id_context
-
 logger = logging.getLogger(__name__)
+request_id_context: ContextVar[str] = ContextVar("request_id", default="-")
 
 
 class OrderNotFound(Exception):
@@ -32,11 +32,14 @@ def _error_response(
     details: list[dict[str, str]] | None = None,
     headers: Mapping[str, str] | None = None,
 ) -> JSONResponse:
-    error: dict[str, Any] = {"code": code, "message": message}
+    error: dict[str, Any] = {
+        "code": code,
+        "message": message,
+        "request_id": request_id_context.get(),
+    }
 
     if details is not None:
         error["details"] = details
-    error["request_id"] = request_id_context.get()
 
     return JSONResponse(
         status_code=status_code,

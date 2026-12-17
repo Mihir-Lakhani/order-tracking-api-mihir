@@ -34,7 +34,6 @@ order-tracking-api-mihir/
             main.py
             models.py
             repository.py
-            request_context.py
 ```
 
 `.venv/` contains this project's local Python environment and is ignored by Git.
