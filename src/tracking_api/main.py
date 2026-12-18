@@ -141,7 +141,10 @@ def delete_order(
     return Response(status_code=204)
 
 
-@api_router.post("/webhooks/courier", status_code=202)
+@api_router.post(
+    "/webhooks/courier",
+    status_code=202
+)
 async def receive_courier_webhook(
     event: WebhookEvent,
     background_tasks: BackgroundTasks,
@@ -166,7 +169,7 @@ async def receive_courier_webhook(
     if not hmac.compare_digest(signature, expected_signature):
         raise HTTPException(status_code=401, detail="Invalid webhook signature")
 
-    if not repository.claim_webhook_event(event.event_id):
+    if not repository.claim_webhook_event(event):
         return {"accepted": True, "duplicate": True}
 
     background_tasks.add_task(repository.update_status_by_awb, event)
@@ -174,3 +177,4 @@ async def receive_courier_webhook(
 
 
 app.include_router(api_router)
+

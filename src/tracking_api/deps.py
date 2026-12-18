@@ -24,7 +24,7 @@ def get_courier_semaphore(request: Request) -> asyncio.Semaphore:
 
 def require_api_key(
     settings: Annotated[Settings, Depends(get_settings)],
-    x_api_key: Annotated[str | None, Header(alias="X-API-Key")] = None,
+    x_api_key: Annotated[str | None, Header()] = None,
 ) -> None:
     if x_api_key not in settings.api_keys:
         raise HTTPException(

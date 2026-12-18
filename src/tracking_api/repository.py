@@ -38,10 +38,18 @@ class OrderRepository:
             total=new_order.total,
         )
 
-    def claim_webhook_event(self, event_id: str) -> bool:
-        if event_id in self.processed_event_ids:
+
+    def check_if_awb_exists(self, event: WebhookEvent) -> None:
+        for order in self.orders.values():
+            if order.awb == event.awb:
+                return
+        raise OrderNotFound(event.awb)
+
+    def claim_webhook_event(self, event: WebhookEvent) -> bool:
+        self.check_if_awb_exists(event)
+        if event.event_id in self.processed_event_ids:
             return False
-        self.processed_event_ids.add(event_id)
+        self.processed_event_ids.add(event.event_id)
         return True
 
     def update_status_by_awb(self, event: WebhookEvent) -> None:

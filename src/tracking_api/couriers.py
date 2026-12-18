@@ -71,16 +71,15 @@ async def get_tracking_from_couriers(
     errors: list[CourierTrackingFailure] = []
 
     for courier, outcome in zip(COURIERS, outcomes, strict=True):
-        if isinstance(outcome, BaseException):
-            if not isinstance(outcome, Exception):
-                raise outcome
-
+        if isinstance(outcome, Exception):
             errors.append(
                 CourierTrackingFailure(
                     courier=courier,
                     reason=_failure_reason(outcome, timeout),
                 )
             )
+        elif isinstance(outcome, BaseException):
+            raise outcome
         else:
             results.append(outcome)
 
